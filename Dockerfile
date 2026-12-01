@@ -15,5 +15,5 @@ COPY . .
 
 EXPOSE 8000
 
-# Start Flask through Gunicorn on 0.0.0.0 using PORT with an 8000 default
-CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT:-8000} wsgi:app"]
+# Run migrations, then start Flask through Gunicorn on 0.0.0.0 using PORT with an 8000 default
+CMD ["sh", "-c", "flask --app wsgi:app db upgrade && exec gunicorn --bind 0.0.0.0:${PORT:-8000} wsgi:app"]

@@ -4,85 +4,94 @@ A RESTful backend service for flight directors to plan, track, and manage space 
 
 ---
 
-## Core Features (v1)
-- **Mission Planning**: Create and manage space missions with destination targets and launch windows.
-- **Flight Director Isolation**: User-owned missions with authenticated access controls.
-- **Environment Configuration**: Multi-environment config management supporting development, testing, and production.
+## Core Features
+- **Mission Planning**: Create and manage space missions with destination targets, launch dates, and status tracking.
+- **Ownership Isolation**: User-owned missions with strict JWT authentication and authorization controls.
+- **Containerized Architecture**: Multi-container Docker Compose deployment running Gunicorn and PostgreSQL.
 
 ---
 
-## Getting Started
+## Clone & Run Instructions (Docker Compose)
 
-### 1. Setup & Installation
-
-Clone the repository and navigate into the project directory:
-
+### 1. Clone the Repository
 ```bash
 git clone https://github.com/WPratt0211/BE106.git
 cd BE106
 ```
 
-Create and activate a Python virtual environment:
-
-```bash
-# macOS/Linux
-python3 -m venv .venv
-source .venv/bin/activate
-
-# Windows (Command Prompt)
-# .venv\Scripts\activate.bat
-```
-
-Install the project dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-Run the application:
-
-```bash
-python wsgi.py
-```
-Or run using Flask CLI:
-```bash
-flask --app wsgi:app run
-```
-
----
-
-### 2. Environment Variables
-
-Copy the provided example template into a local `.env` file:
-
+### 2. Configure Environment Variables
+Copy the template to create your local `.env` file:
 ```bash
 cp .env.example .env
 ```
+Populate `.env` with your desired configuration:
+- `FLASK_CONFIG`: `production` (or `development`)
+- `POSTGRES_USER`: Database username
+- `POSTGRES_PASSWORD`: Database password
+- `POSTGRES_DB`: Database name
+- `JWT_SECRET`: Secure 32+ byte secret key for signing tokens
+- `JWT_EXPIRATION_MINUTES`: Token lifetime in minutes
 
-Configure the following variables in `.env`:
+> **WARNING**: Never commit `.env` to version control. It contains sensitive credentials and is excluded by `.gitignore`.
 
-| Variable | Description | Example / Placeholder |
-|---|---|---|
-| `FLASK_CONFIG` | Specifies active environment (`development`, `testing`, `production`) | `development` |
-| `DATABASE_URL` | SQLAlchemy connection URI for the application database | `postgresql://CHANGE_ME_USER:CHANGE_ME_PASSWORD@CHANGE_ME_HOST:5432/CHANGE_ME_DB` |
-| `JWT_SECRET` | Secret key used for signing and verifying JWT authentication tokens | `CHANGE_ME_JWT_SECRET` |
-
----
-
-### 3. Database Migrations
-
-Initialize and apply database migrations using Flask-Migrate.
-
-Run these commands after models are defined in this project:
-
+### 3. Build and Start the Containers
+Start the application and PostgreSQL database in detached mode:
 ```bash
-# Initialize migrations directory (first time only)
-flask --app wsgi:app db init
+docker compose up -d --build
+```
 
+### 4. Run Database Migrations
+Apply the database schema inside the application container:
+```bash
+docker compose exec web flask db upgrade
+```
 
-# Generate a migration script based on model definitions
-flask --app wsgi:app db migrate -m "Initial migration"
+### 5. Verify Container Status & Health
+Check that both services are running and healthy:
+```bash
+docker compose ps
+curl -i http://localhost:8000/health
+```
 
-# Apply migrations to update the database schema
-flask --app wsgi:app db upgrade
+### 6. Verify Authentication and CRUD Workflow
+Register a user, log in to obtain a JWT token, and create a mission:
+```bash
+# 1. Register
+curl -i -X POST http://localhost:8000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email": "director@example.com", "password": "super-secret-password-123"}'
+
+# 2. Login
+TOKEN=$(curl -s -X POST http://localhost:8000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "director@example.com", "password": "super-secret-password-123"}' | jq -r .token)
+
+# 3. Create Mission
+curl -i -X POST http://localhost:8000/missions \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Europa Clipper In-Situ",
+    "destination": "Europa (Jupiter)",
+    "launch_date": "2029-05-15T00:00:00Z",
+    "status": "planned"
+  }'
+
+# 4. List Missions (Paginated)
+curl -i -X GET "http://localhost:8000/missions?page=1&per_page=10" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### 7. Verify Data Persistence Across Restarts
+Stop and remove containers without removing volumes, restart the stack, and confirm your data is intact:
+```bash
+# Stop and remove containers (preserves postgres_data volume)
+docker compose down
+
+# Restart stack
+docker compose up -d
+
+# Verify mission record persisted
+curl -i -X GET http://localhost:8000/missions/1 \
+  -H "Authorization: Bearer $TOKEN"
 ```

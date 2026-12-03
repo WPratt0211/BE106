@@ -1,7 +1,6 @@
 import os
 from dotenv import load_dotenv
 
-# Load environment variables from .env before initializing the application
 load_dotenv()
 
 from mission_control import create_app

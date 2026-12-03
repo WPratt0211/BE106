@@ -32,7 +32,6 @@ def create_mission():
             "message": "Request body must be a valid JSON object"
         }), 400
 
-    # Ensure required fields are provided
     for field in ["title", "destination", "launch_date"]:
         if field not in data or not data[field]:
             return jsonify({
@@ -69,7 +68,7 @@ def create_mission():
 
     status = str(data.get("status", "planned")).strip()
 
-    # Server-assigned ownership strictly derived from authenticated user
+    # owner comes from jwt
     mission = Mission(
         user_id=g.current_user.id,
         title=title,
@@ -113,7 +112,6 @@ def list_missions():
             "message": f"per_page cannot exceed {MAX_PER_PAGE}"
         }), 400
 
-    # User-scoped list: caller only sees their own missions, stably ordered by ID
     query = Mission.query.filter_by(user_id=g.current_user.id).order_by(Mission.id.asc())
     pagination = query.paginate(page=page, per_page=per_page, error_out=False)
 
@@ -136,7 +134,6 @@ def get_mission(mission_id):
             "message": "Mission not found"
         }), 404
 
-    # Enforce ownership isolation
     if mission.user_id != g.current_user.id:
         return jsonify({
             "code": "FORBIDDEN",
@@ -155,7 +152,6 @@ def update_mission(mission_id):
             "message": "Mission not found"
         }), 404
 
-    # Enforce ownership isolation
     if mission.user_id != g.current_user.id:
         return jsonify({
             "code": "FORBIDDEN",

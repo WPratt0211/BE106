@@ -1,72 +1,58 @@
 # Mission Control API
 
-A RESTful backend service for flight directors to plan, track, and manage space exploration missions and orbital operations.
+Flask API for planning and tracking space missions. Each mission belongs to a user account protected with JWT auth, running with Gunicorn and Postgres in Docker Compose.
 
----
+## Setup and Run (Docker Compose)
 
-## Core Features
-- **Mission Planning**: Create and manage space missions with destination targets, launch dates, and status tracking.
-- **Ownership Isolation**: User-owned missions with strict JWT authentication and authorization controls.
-- **Containerized Architecture**: Multi-container Docker Compose deployment running Gunicorn and PostgreSQL.
-
----
-
-## Clone & Run Instructions (Docker Compose)
-
-### 1. Clone the Repository
+1. Clone the repo:
 ```bash
 git clone https://github.com/WPratt0211/BE106.git
 cd BE106
 ```
 
-### 2. Configure Environment Variables
-Copy the template to create your local `.env` file:
+2. Copy `.env.example` to `.env` and fill in your values:
 ```bash
 cp .env.example .env
 ```
-Populate `.env` with your desired configuration:
-- `FLASK_CONFIG`: `production` (or `development`)
-- `POSTGRES_USER`: Database username
-- `POSTGRES_PASSWORD`: Database password
-- `POSTGRES_DB`: Database name
-- `JWT_SECRET`: Secure 32+ byte secret key for signing tokens
-- `JWT_EXPIRATION_MINUTES`: Token lifetime in minutes
+Required variables:
+- `FLASK_CONFIG` (`production` or `development`)
+- `POSTGRES_USER`
+- `POSTGRES_PASSWORD`
+- `POSTGRES_DB`
+- `JWT_SECRET` (use a random 32+ char string)
+- `JWT_EXPIRATION_MINUTES`
 
-> **WARNING**: Never commit `.env` to version control. It contains sensitive credentials and is excluded by `.gitignore`.
+Do not commit `.env` to git (it is in `.gitignore`).
 
-### 3. Build and Start the Containers
-Start the application and PostgreSQL database in detached mode:
+3. Build and start the containers:
 ```bash
 docker compose up -d --build
 ```
 
-### 4. Run Database Migrations
-Apply the database schema inside the application container:
+4. Run database migrations:
 ```bash
 docker compose exec web flask db upgrade
 ```
 
-### 5. Verify Container Status & Health
-Check that both services are running and healthy:
+5. Check container status and health:
 ```bash
 docker compose ps
 curl -i http://localhost:8000/health
 ```
 
-### 6. Verify Authentication and CRUD Workflow
-Register a user, log in to obtain a JWT token, and create a mission:
+6. Test register, login, and missions:
 ```bash
-# 1. Register
+# register
 curl -i -X POST http://localhost:8000/auth/register \
   -H "Content-Type: application/json" \
   -d '{"email": "director@example.com", "password": "super-secret-password-123"}'
 
-# 2. Login
+# login
 TOKEN=$(curl -s -X POST http://localhost:8000/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email": "director@example.com", "password": "super-secret-password-123"}' | jq -r .token)
 
-# 3. Create Mission
+# create mission
 curl -i -X POST http://localhost:8000/missions \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -77,21 +63,20 @@ curl -i -X POST http://localhost:8000/missions \
     "status": "planned"
   }'
 
-# 4. List Missions (Paginated)
+# list missions
 curl -i -X GET "http://localhost:8000/missions?page=1&per_page=10" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-### 7. Verify Data Persistence Across Restarts
-Stop and remove containers without removing volumes, restart the stack, and confirm your data is intact:
+7. Check data persistence across restarts:
 ```bash
-# Stop and remove containers (preserves postgres_data volume)
+# stop containers (keeps postgres_data volume)
 docker compose down
 
-# Restart stack
+# start back up
 docker compose up -d
 
-# Verify mission record persisted
+# verify mission is still there
 curl -i -X GET http://localhost:8000/missions/1 \
   -H "Authorization: Bearer $TOKEN"
 ```

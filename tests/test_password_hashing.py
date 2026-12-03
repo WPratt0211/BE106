@@ -7,14 +7,11 @@ def test_password_hashing_audit():
     with app.app_context():
         user = User.query.filter_by(email="pilot@example.com").first()
         if user:
-            # Audit 1: Verify hash prefix is modern secure algorithm
             assert user.password_hash.startswith("scrypt:")
-            # Audit 2: Verify correct password matches
             assert check_password_hash(user.password_hash, "strong-pass-123") is True
-            # Audit 3: Verify incorrect password fails
             assert check_password_hash(user.password_hash, "wrong-pass-999") is False
 
-        # Audit 4: Verify generate_password_hash never produces plaintext
+        # check hash isnt plaintext
         raw_pwd = "test-secret-password"
         hashed = generate_password_hash(raw_pwd)
         assert hashed.startswith("scrypt:")
